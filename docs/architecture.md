@@ -57,6 +57,8 @@ erDiagram
 
 ## Сессии, перенос и доступ
 
+[ADR 004](adr/004-accounts.md) фиксирует правила входа, сроки и перенос. Режим pending блокирует чтение и изменение дневника до решения или истечения срока гостевых данных.
+
 ```mermaid
 stateDiagram-v2
     [*] --> Guest: Создать сессию
@@ -87,4 +89,4 @@ stateDiagram-v2
 | High | Потеря или двойной перенос | Транзакция, блокировки, подтверждение удаления, проверка повтора и отката при ошибке. Проверить отказ после переноса и повторный запрос из другой вкладки. |
 | Medium | Раскрытие данных в логах | Не писать тела запросов, cookie, пароли и строки подключения. Пароли хранить через поддерживаемую библиотеку хеширования. Ограничить частоту входов и создания гостевых сессий. Для приватных ответов Cache-Control: no-store. |
 
-Основания для проектирования защиты — рекомендации OWASP по [сессиям](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) и [защите от CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html). Срок авторизованной сессии и параметры ограничений выбрать перед реализацией входа.
+Основания для проектирования защиты — рекомендации OWASP по [сессиям](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) и [защите от CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html). Сессия аккаунта действует до 24 часов с момента входа.
