@@ -88,6 +88,8 @@ async def pending(client: AsyncClient, db: Connection) -> None:
     assert logged["mode"] == "pending" and logged["guest_count"] == 1
     assert (await client.post(SESSION)).json() == logged
     assert (await client.post(ENTRIES, json=yogurt)).status_code == 409
+    report = ROOT + "reports?from=2026-01-31&to=2026-01-31"
+    assert (await client.get(report)).status_code == 409
 
 
 @pytest.mark.parametrize("transfer", [True, False])
@@ -107,6 +109,8 @@ async def test_decision(client: AsyncClient, db: Connection, transfer: bool) -> 
         result = (await client.post(DECIDE, json=action)).json()
         assert result["mode"] == "account" and result["guest_count"] == 0
         assert (await client.get(DAY)).json()["total"]["kcal"] == ("200" if transfer else "50")
+        report = await client.get(ROOT + "reports?from=2026-01-31&to=2026-01-31")
+        assert report.json()["total"]["kcal"] == ("200" if transfer else "50")
     assert (await client.post(DECIDE, json=other)).status_code == 409
 
 

@@ -50,7 +50,9 @@ DB = Annotated[Connection, Depends(transaction, scope="function")]
 def current(request: Request, conn: DB) -> sessions.Owner:
     token = request.cookies.get(cookie_name(request))
     result = sessions.lookup(
-        conn, token, touch=request.url.path.startswith(("/api/v1/diary", "/api/v1/entries"))
+        conn,
+        token,
+        touch=request.url.path.startswith(("/api/v1/diary", "/api/v1/entries", "/api/v1/reports")),
     )
     if result is None:
         raise DiaryError(401, "session_expired", "Сессия завершена.")

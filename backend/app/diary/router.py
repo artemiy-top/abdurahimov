@@ -9,6 +9,7 @@ from app.auth.sessions import Owner as SessionOwner
 from app.diary import entries
 from app.diary.entries import Day, Diary, EditEntry, Entry, Id, NewEntry, identifier, parse_day
 from app.diary.errors import DiaryError
+from app.diary.reports import Report, read_report
 
 router = APIRouter(
     prefix="/api/v1",
@@ -45,6 +46,24 @@ Owner = Annotated[SessionOwner, Depends(active, scope="function")]
 def diary(date: Day, owner: Owner, conn: DB) -> Diary:
     """Прочитать порции и точные суммы за календарную дату, без сдвига часового пояса."""
     return entries.read_day(conn, owner.diary, parse_day(date))
+
+
+@router.get(
+    "/reports",
+    operation_id="report",
+    summary="Получить отчёт по дням",
+    responses={409: {"model": Error, "description": "Нужно принять решение о гостевых записях"}},
+)
+def report(
+    owner: Owner,
+    conn: DB,
+    start: Annotated[Day, Query(alias="from", description="Первый день", examples=["2026-01-31"])],
+    end: Annotated[Day, Query(alias="to", description="Последний день", examples=["2026-02-01"])],
+) -> Report:
+    """До 366 календарных дней включительно. Дни без записей содержат нули.
+    Итог КБЖУ вычисляется до округления. Обратный или слишком длинный период даёт 422.
+    """
+    return read_report(conn, owner.diary, parse_day(start, "from"), parse_day(end, "to"))
 
 
 @router.post("/entries", operation_id="createEntry", status_code=201, responses=conflicts)

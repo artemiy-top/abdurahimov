@@ -998,6 +998,16 @@
               }
             }
           },
+          "409": {
+            "description": "Требуется решение о переносе гостевых записей",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Ошибка ввода",
             "content": {
@@ -1027,7 +1037,8 @@
             "schema": {
               "type": "string",
               "format": "date"
-            }
+            },
+            "example": "2026-01-31"
           },
           {
             "name": "to",
@@ -1036,9 +1047,11 @@
             "schema": {
               "type": "string",
               "format": "date"
-            }
+            },
+            "example": "2026-02-01"
           }
-        ]
+        ],
+        "description": "От 1 до 366 календарных дней, включая обе границы. Дни без записей возвращаются с нулевыми значениями."
       }
     }
   },
@@ -1331,7 +1344,9 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Day"
-            }
+            },
+            "minItems": 1,
+            "maxItems": 366
           },
           "total": {
             "$ref": "#/components/schemas/Nutrition"

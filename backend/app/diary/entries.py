@@ -61,11 +61,11 @@ class Diary(TypedDict):
     total: Values
 
 
-def parse_day(day: str) -> Date:
+def parse_day(day: str, field: str = "date") -> Date:
     try:
         return Date.fromisoformat(day)
     except ValueError as exc:
-        raise DiaryError(422, "invalid_date", "Укажите существующую дату.", "date") from exc
+        raise DiaryError(422, "invalid_date", "Укажите существующую дату.", field) from exc
 
 
 def identifier(value: str) -> int:
