@@ -42,6 +42,20 @@ def catalog_db() -> Iterator[Connection]:
         engine.dispose()
 
 
+def test_seed_only_empty(catalog_db: Connection) -> None:
+    c = catalog_db
+    assert load_catalog(c, CATALOG, LABELS, expected=3, if_empty=True) == (3, 0)
+    c.exec_driver_sql("UPDATE products SET active=false,revision=2")
+    # Даже отключённые позиции означают, что это уже не новая база.
+    assert load_catalog(c, [], {}, if_empty=True) == (0, 0)
+    assert (
+        c.exec_driver_sql(
+            "SELECT count(*) FROM products WHERE NOT active AND revision=2"
+        ).scalar_one()
+        == 3
+    )
+
+
 @pytest.mark.parametrize("extension", [True, False])
 def test_search(catalog_db: Connection, extension: bool) -> None:
     c = catalog_db

@@ -23,4 +23,4 @@ COPY backend/migrations ./migrations
 COPY --from=web /web/dist /srv/frontend/dist
 USER 10001:10001
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.catalog.importer --if-empty && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]

@@ -1,5 +1,6 @@
 """Загрузить проверенный срез в PostgreSQL. Запускать после миграций."""
 
+import argparse
 import csv
 import gzip
 from collections.abc import Iterable, Iterator
@@ -57,11 +58,19 @@ def search_terms(product: Product, name_ru: str, aliases: list[str]) -> list[str
 
 
 def load_catalog(
-    conn: Connection, products: Iterable[Product], labels: Translations, *, expected: int = SIZE
+    conn: Connection,
+    products: Iterable[Product],
+    labels: Translations,
+    *,
+    expected: int = SIZE,
+    if_empty: bool = False,
 ) -> tuple[int, int]:
     """В транзакции вызывающего кода вернуть число изменённых и отключённых карточек."""
     sql = conn.exec_driver_sql
     sql("SELECT pg_advisory_xact_lock(73510483)")
+    # Проверяем после блокировки, чтобы второй контейнер увидел результат первого.
+    if if_empty and sql("SELECT EXISTS(SELECT FROM products)").scalar_one():
+        return 0, 0
     sql("""
         CREATE TEMP TABLE incoming (
             source text, source_key text, source_record text, release_tag text,
@@ -156,12 +165,24 @@ def load_catalog(
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--if-empty", action="store_true", help="Загрузить только при пустой таблице products"
+    )
+    args = parser.parse_args()
     engine = create_db_engine()
     try:
         with engine.begin() as conn:
             changed, disabled = load_catalog(
-                conn, read_products(DATA / "products.csv.gz"), translations(DATA / "ru.csv")
+                conn,
+                read_products(DATA / "products.csv.gz"),
+                translations(DATA / "ru.csv"),
+                if_empty=args.if_empty,
             )
+            if args.if_empty and not changed:
+                print("Каталог уже заполнен. Импорт пропущен.")
+                return
+            conn.exec_driver_sql("ANALYZE products, product_terms")
         print(f"Всего: {SIZE}, добавлено или обновлено: {changed}, отключено: {disabled}")
     finally:
         engine.dispose()
