@@ -1,9 +1,11 @@
 import { onScopeDispose, ref, shallowRef, watch } from "vue";
 
-type Nutrients = Record<"kcal" | "protein" | "fat" | "carbs", string>;
+import { request } from "./api";
+import { isNutrition, type Nutrients } from "./nutrition";
 
-interface Product {
+export interface Product {
   id: string;
+  revision: number;
   original_name: string;
   name_ru: string | null;
   brand: string | null;
@@ -17,25 +19,27 @@ type SearchState =
 function isProduct(value: unknown): value is Product {
   if (!value || typeof value !== "object") return false;
   const item = value as Partial<Product>;
-  const nutrients = item.per_100g;
   return (
     typeof item.id === "string" &&
+    typeof item.revision === "number" &&
+    Number.isInteger(item.revision) &&
+    item.revision > 0 &&
     typeof item.original_name === "string" &&
     (item.name_ru === null || typeof item.name_ru === "string") &&
     (item.brand === null || typeof item.brand === "string") &&
-    !!nutrients &&
-    [nutrients.kcal, nutrients.protein, nutrients.fat, nutrients.carbs].every(
-      (n) => typeof n === "string" && /^\d+(?:\.\d+)?$/.test(n),
-    )
+    isNutrition(item.per_100g)
   );
 }
 
 async function lookup(q: string, signal: AbortSignal): Promise<SearchState> {
   const params = new URLSearchParams({ q, limit: "10" });
   try {
-    const response = await fetch(`/api/v1/products?${params}`, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
-    });
+    const response = await request(
+      `products?${params}`,
+      "GET",
+      undefined,
+      signal,
+    );
     if (response.status === 422) return { status: "invalid" };
     if (!response.ok) return { status: "error" };
 

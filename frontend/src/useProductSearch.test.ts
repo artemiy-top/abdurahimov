@@ -4,6 +4,7 @@ import { useProductSearch } from "./useProductSearch";
 
 const item = {
   id: "42",
+  revision: 1,
   original_name: "Yogurt",
   name_ru: "Йогурт",
   brand: null,

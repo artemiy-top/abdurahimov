@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { useTemplateRef } from "vue";
-import { useProductSearch } from "./useProductSearch";
+import { useProductSearch, type Product } from "./useProductSearch";
+import { display } from "./nutrition";
+
+defineProps<{ disabled: boolean }>();
+defineEmits<{ select: [product: Product] }>();
 
 const { query, state, search } = useProductSearch();
 const field = useTemplateRef("field");
-const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
-const display = (amount: string) => number.format(Number(amount));
+defineExpose({
+  clear: () => {
+    query.value = "";
+  },
+  search,
+});
 
 function choose(example: string) {
   query.value = example;
@@ -105,6 +113,14 @@ function choose(example: string) {
             {{ display(item.per_100g.carbs) }} г</span
           >
         </div>
+        <button
+          class="add"
+          :disabled="disabled"
+          :aria-label="'Добавить ' + (item.name_ru || item.original_name)"
+          @click="$emit('select', item)"
+        >
+          + Порция
+        </button>
       </li>
     </ul>
   </section>
@@ -184,7 +200,7 @@ ul {
 }
 li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 10px 24px;
   align-items: center;
   border-top: 1px solid #e6ebe2;
@@ -225,7 +241,11 @@ abbr {
   text-decoration: none;
   color: #52665e;
 }
-@media (max-width: 740px) {
+.add {
+  background: #edf2e8;
+  justify-self: start;
+}
+@media (max-width: 830px) {
   li {
     grid-template-columns: minmax(0, 1fr);
   }

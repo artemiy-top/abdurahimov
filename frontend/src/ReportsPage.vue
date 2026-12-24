@@ -5,7 +5,7 @@ import NutritionSummary from "./NutritionSummary.vue";
 <template>
   <h1>Отчёты</h1>
   <NutritionSummary
-    caption="31 января — 1 февраля"
+    caption="31 января — 1 февраля · тестовые данные"
     energy="350"
     protein="15,5"
     fat="14"

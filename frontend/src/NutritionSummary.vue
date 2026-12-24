@@ -9,8 +9,8 @@ defineProps<{
 </script>
 
 <template>
-  <section class="summary" aria-label="Пример КБЖУ">
-    <p>{{ caption }} · тестовые данные</p>
+  <section class="summary" :aria-label="caption">
+    <p>{{ caption }}</p>
     <dl>
       <div>
         <dt>Энергия</dt>
