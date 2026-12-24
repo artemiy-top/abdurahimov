@@ -5,11 +5,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal, TypedDict
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import Engine
 
+from app.catalog.router import invalid_query, router
 from app.database import create_db_engine, is_ready
 
 
@@ -27,15 +30,23 @@ def create_app(dist: Path | None = None) -> FastAPI:
     engine: Engine
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         nonlocal engine
         engine = create_db_engine()
+        application.state.engine = engine
         try:
             yield
         finally:
             engine.dispose()
 
     api = FastAPI(title="Protein", version="0.1.0", lifespan=lifespan)
+    api.include_router(router)
+
+    @api.exception_handler(RequestValidationError)
+    async def validation(request: Request, exc: RequestValidationError) -> Response:
+        if request.url.path == "/api/v1/products":
+            return invalid_query(str(exc.errors()[0]["loc"][-1]))
+        return await request_validation_exception_handler(request, exc)
 
     @api.get("/api/health", operation_id="health", responses={503: {"model": Health}})
     def health(response: Response) -> Health:

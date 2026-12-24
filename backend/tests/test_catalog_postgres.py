@@ -11,6 +11,7 @@ from sqlalchemy import Connection
 from app.catalog.benchmark import search
 from app.catalog.importer import load_catalog
 from app.catalog.model import Product
+from app.catalog.search import find_products
 from app.database import create_db_engine
 
 pytestmark = pytest.mark.skipif(
@@ -39,6 +40,25 @@ def catalog_db() -> Iterator[Connection]:
             yield conn
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("extension", [True, False])
+def test_search(catalog_db: Connection, extension: bool) -> None:
+    c = catalog_db
+    labels = {**LABELS, ("fndds", "1"): ("Молоко", ["Молоко цельное"])}
+    load_catalog(c, CATALOG, labels, expected=3)
+    if extension:
+        c.exec_driver_sql("SET LOCAL search_path TO pg_temp,public")
+        assert c.exec_driver_sql("SELECT word_similarity('йогрт','йогурт')").scalar_one() >= 0.45
+    assert [r["name_ru"] for r in find_products(c, " ЙОГРТ ")] == ["Йогурт"]
+    assert [r["name_ru"] for r in find_products(c, "малако")] == ["Молоко"]
+    assert find_products(c, "холоко")[0]["name_ru"] == "Молоко"
+    assert len(find_products(c, "молоко")) == 1
+    assert find_products(c, "ex", 1)[0]["brand"] == "Example"
+    assert find_products(c, "%_") == []
+    assert find_products(c, "zzzxxxzzz") == []
+    c.exec_driver_sql("UPDATE products SET active=false WHERE source='sr'")
+    assert find_products(c, "йогурт") == []
 
 
 def test_reload_update_and_search(catalog_db: Connection) -> None:

@@ -516,11 +516,7 @@
       "get": {
         "operationId": "search",
         "summary": "Найти продукты по названию или бренду",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "description": "Найти продукты по названию или бренду",
@@ -528,16 +524,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Search"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Сессия истекла или данные входа неверны",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

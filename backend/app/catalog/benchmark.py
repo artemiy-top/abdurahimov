@@ -5,7 +5,7 @@ import csv
 import json
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from hashlib import sha256
 from pathlib import Path
 from statistics import median
@@ -41,7 +41,12 @@ def p95(values: Sequence[float]) -> float:
     return sorted(values)[math.ceil(len(values) * 0.95) - 1]
 
 
-def measure(conn: Connection, rounds: int) -> dict[str, object]:
+def measure(
+    conn: Connection,
+    rounds: int,
+    lookup: Callable[[Connection, str], list[tuple[str, str]]] = search,
+    method: str = "substring-v1",
+) -> dict[str, object]:
     count = conn.exec_driver_sql("SELECT count(*) FROM products WHERE active").scalar_one()
     if count != SIZE or rounds < 1:
         raise ValueError(f"Нужно {SIZE} активных позиций и хотя бы один раунд")
@@ -59,7 +64,7 @@ def measure(conn: Connection, rounds: int) -> dict[str, object]:
         rng.shuffle(order)
         for source, key, _, query in order:
             start = perf_counter_ns()
-            results = search(conn, query)
+            results = lookup(conn, query)
             duration = (perf_counter_ns() - start) / 1_000_000
             rank = results.index((source, key)) + 1 if (source, key) in results else None
             if i == 0:
@@ -70,7 +75,7 @@ def measure(conn: Connection, rounds: int) -> dict[str, object]:
                 elapsed[query].append(duration)
     times = [ms for series in elapsed.values() for ms in series]
     return {
-        "method": "substring-v1",
+        "method": method,
         "active": count,
         "postgres": conn.exec_driver_sql("SHOW server_version").scalar_one(),
         "files": {

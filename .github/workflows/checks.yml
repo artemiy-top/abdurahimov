@@ -55,5 +55,7 @@ jobs:
           docker compose exec -T app python -m app.catalog.benchmark --rounds 1
           curl -fsS http://127.0.0.1:8000/ | grep -q 'id="app"'
           curl -fsS http://127.0.0.1:8000/api/health | jq -e '.ok and .db.status == "connected"'
+          curl -fsSG --data-urlencode 'q=йогрт' http://127.0.0.1:8000/api/v1/products |
+            jq -e 'any(.items[]; (.name_ru // "") | test("йогурт"; "i"))'
       - if: always() && env.POSTGRES_PASSWORD != ''
         run: docker compose down
