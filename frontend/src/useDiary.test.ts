@@ -1,4 +1,4 @@
-import { effectScope } from "vue";
+import { effectScope, ref } from "vue";
 import { it, afterEach, vi, expect } from "vitest";
 import { localDate, useDiary, type Entry, type Serving } from "./useDiary";
 
@@ -26,28 +26,34 @@ const empty = {
   total: { kcal: "0", protein: "0", fat: "0", carbs: "0" },
 };
 const filled = { date, entries: [entry], total: entry.portion };
-const guest = { mode: "guest", guest_count: 0 };
 function setup() {
   const scope = effectScope();
-  const state = scope.run(useDiary)!;
+  const expired = vi.fn();
+  const refreshSession = vi.fn();
+  const state = scope.run(() =>
+    useDiary({ date: ref(localDate()), expired, refreshSession }),
+  )!;
   const fetch = vi.fn<typeof globalThis.fetch>();
   vi.stubGlobal("fetch", fetch);
-  return { ...state, fetch, scope };
+  return { ...state, fetch, scope, expired, refreshSession };
 }
 afterEach(() => vi.unstubAllGlobals());
 
-it("открывает сессию перед чтением локальной даты и загружает пустой день", async () => {
+it("повторно проверяет сессию при ожидающем решении в другой вкладке", async () => {
+  const { fetch, load, diary, refreshSession } = setup();
+  fetch.mockResolvedValueOnce(
+    Response.json({ code: "decision_pending" }, { status: 409 }),
+  );
+  await load(date);
+  expect(refreshSession).toHaveBeenCalledOnce();
+  expect(diary.value).toBeUndefined();
+});
+
+it("загружает пустой день по локальной дате", async () => {
   const { fetch, load, diary } = setup();
-  fetch
-    .mockResolvedValueOnce(Response.json(guest))
-    .mockResolvedValueOnce(Response.json(empty));
+  fetch.mockResolvedValueOnce(Response.json(empty));
   await load(localDate(new Date(2027, 0, 31, 0, 5)));
-  expect(fetch.mock.calls[0]?.[0]).toBe("/api/v1/session");
-  expect(fetch.mock.calls[0]?.[1]?.method).toBe("POST");
-  expect(
-    new Headers(fetch.mock.calls[0]?.[1]?.headers).get("X-Protein-Request"),
-  ).toBe("1");
-  expect(fetch.mock.calls[1]?.[0]).toBe("/api/v1/diary?date=" + date);
+  expect(fetch.mock.calls[0]?.[0]).toBe("/api/v1/diary?date=" + date);
   expect(diary.value).toEqual(empty);
 });
 
@@ -57,7 +63,6 @@ it("не дублирует POST, передаёт ревизию и обнов�
   const move = { ...serving, date: next };
   const moved = { ...entry, date: next, version: 3 };
   fetch
-    .mockResolvedValueOnce(Response.json(guest))
     .mockResolvedValueOnce(Response.json(empty))
     .mockResolvedValueOnce(Response.json(entry, { status: 201 }))
     .mockResolvedValueOnce(Response.json(filled))
@@ -74,9 +79,9 @@ it("не дублирует POST, передаёт ревизию и обнов�
   expect(diary.value?.date).toBe(next);
   await change(moved);
   expect(diary.value?.entries).toEqual([]);
-  const mutations = fetch.mock.calls
-    .filter(([, init]) => init?.method !== "GET")
-    .slice(1);
+  const mutations = fetch.mock.calls.filter(
+    ([, init]) => init?.method !== "GET",
+  );
   expect(
     mutations.map(([url, options]) => [
       url,
@@ -102,7 +107,6 @@ it("не замещает выбранный день устаревшим от�
     complete = resolve;
   });
   fetch
-    .mockResolvedValueOnce(Response.json(guest))
     .mockResolvedValueOnce(Response.json(empty))
     .mockReturnValueOnce(first)
     .mockResolvedValueOnce(Response.json(filled));
@@ -111,13 +115,12 @@ it("не замещает выбранный день устаревшим от�
   await load(date);
   complete(Response.json({ ...empty, date: "2027-02-01" }));
   await slow;
-  expect(fetch.mock.calls[2]?.[1]?.signal?.aborted).toBe(true);
+  expect(fetch.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
   expect(diary.value).toEqual(filled);
 });
 it.each([404, 409])("при %s получает актуальные данные", async (status) => {
   const { fetch, load, diary, change, message } = setup();
   fetch
-    .mockResolvedValueOnce(Response.json(guest))
     .mockResolvedValueOnce(Response.json(filled))
     .mockResolvedValueOnce(Response.json({}, { status }))
     .mockResolvedValueOnce(Response.json(empty));
@@ -129,30 +132,23 @@ it.each([404, 409])("при %s получает актуальные данны�
 it("не повторяет изменение после потери связи", async () => {
   const { fetch, load, diary, change, message } = setup();
   fetch
-    .mockResolvedValueOnce(Response.json(guest))
     .mockResolvedValueOnce(Response.json(empty))
     .mockRejectedValueOnce(new TypeError("offline"))
     .mockResolvedValueOnce(Response.json(filled));
   await load(date);
   await change(product, serving);
   expect(message.value).toContain("Перед повтором");
-  expect(fetch).toHaveBeenCalledTimes(4);
+  expect(fetch).toHaveBeenCalledTimes(3);
   expect(diary.value).toEqual(filled);
 });
-it("после истечения сессии убирает дневник до явного обновления", async () => {
-  const { fetch, load, diary, change, message } = setup();
+it("после истечения сессии убирает дневник и уведомляет приложение", async () => {
+  const { fetch, load, diary, change, expired } = setup();
   fetch
-    .mockResolvedValueOnce(Response.json(guest))
     .mockResolvedValueOnce(Response.json(filled))
-    .mockResolvedValueOnce(Response.json({}, { status: 401 }))
-    .mockResolvedValueOnce(Response.json(guest))
-    .mockResolvedValueOnce(Response.json(empty));
+    .mockResolvedValueOnce(Response.json({}, { status: 401 }));
   await load(date);
   await change(entry);
-  expect(message.value).toContain("завершена");
+  expect(expired).toHaveBeenCalledOnce();
   expect(diary.value).toBeUndefined();
-  expect(fetch).toHaveBeenCalledTimes(3);
-  await load();
-  expect(fetch.mock.calls[3]?.[0]).toBe("/api/v1/session");
-  expect(diary.value).toEqual(empty);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

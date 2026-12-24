@@ -92,6 +92,7 @@ section {
   margin-bottom: 20px;
   border-radius: 22px;
 }
+.primary,
 .summary,
 .router-link-active:not(.brand) {
   background: #19392e;

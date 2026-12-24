@@ -1,10 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, shallowRef, useTemplateRef } from "vue";
+import {
+  computed,
+  inject,
+  nextTick,
+  onMounted,
+  shallowRef,
+  useTemplateRef,
+} from "vue";
 import NutritionSummary from "./NutritionSummary.vue";
 import ProductSearch from "./ProductSearch.vue";
 import ServingForm from "./ServingForm.vue";
 import {
   useDiary,
+  diaryKey,
   meals,
   localDate,
   type Entry,
@@ -13,7 +21,9 @@ import {
 import { summary, display } from "./nutrition";
 import type { Product } from "./useProductSearch";
 
-const { date, diary, loading, saving, message, load, change } = useDiary();
+const { date, diary, loading, saving, message, load, change } = useDiary(
+  inject(diaryKey)!,
+);
 const selected = shallowRef<Product | Entry>();
 const catalog = useTemplateRef("catalog");
 const dayField = useTemplateRef("dayField");
@@ -67,10 +77,6 @@ async function submit(serving?: Serving) {
         Сегодня
       </button>
     </div>
-  </div>
-  <div class="guest">
-    Гостевой режим · Дневник доступен до закрытия браузера или 24 часов
-    бездействия.
   </div>
   <div ref="totals" tabindex="-1" role="status">
     <div v-if="message" class="notice row">
@@ -128,13 +134,9 @@ async function submit(serving?: Serving) {
 h1 {
   margin: 0;
 }
-.guest,
 .details {
   font-size: 14px;
   color: #52665e;
-}
-.guest {
-  margin-bottom: 20px;
 }
 .notice {
   padding: 16px;

@@ -1,4 +1,10 @@
-import { ref, shallowRef, onScopeDispose } from "vue";
+import {
+  ref,
+  shallowRef,
+  onScopeDispose,
+  type InjectionKey,
+  type Ref,
+} from "vue";
 import { request } from "./api";
 import { isNutrition, normalizeGrams, type Nutrients } from "./nutrition";
 import type { Product } from "./useProductSearch";
@@ -49,23 +55,22 @@ export function localDate(now = new Date()) {
   ].join("-");
 }
 
-export function useDiary() {
-  const date = ref(localDate());
+export interface DiaryContext {
+  date: Ref<string>;
+  expired: () => void;
+  refreshSession: () => Promise<void>;
+}
+export const diaryKey: InjectionKey<DiaryContext> = Symbol("diary");
+
+export function useDiary({ date, expired, refreshSession }: DiaryContext) {
   const diary = shallowRef<Diary>();
   const message = ref("");
   const loading = ref(false);
   const saving = ref(false);
-  let session = false;
   let reader: AbortController | undefined;
 
-  function expired() {
-    session = false;
-    diary.value = undefined;
-    message.value = "Гостевая сессия завершена. Откройте дневник заново.";
-  }
-
   async function load(day = date.value, notice = "") {
-    if (saving.value || (!session && loading.value)) return;
+    if (saving.value) return;
     reader?.abort();
     reader = new AbortController();
     const { signal } = reader;
@@ -82,22 +87,6 @@ export function useDiary() {
         .trim();
     };
     try {
-      if (!session) {
-        const open = await request("session", "POST", undefined, signal);
-        if (open.status === 429) {
-          message.value =
-            "Слишком много новых сессий. Повторите попытку позже.";
-          return;
-        }
-        if (open.status === 403) {
-          message.value =
-            "Не удалось открыть сессию. Перейдите на сайт Protein и перезагрузите страницу.";
-          return;
-        }
-        if (!open.ok || (await open.json())?.mode !== "guest") return failure();
-        session = true;
-      }
-      if (signal.aborted) return;
       const response = await request(
         "diary?" + new URLSearchParams({ date: day }),
         "GET",
@@ -106,6 +95,7 @@ export function useDiary() {
       );
       if (signal.aborted) return;
       if (response.status === 401) return expired();
+      if (response.status === 409) return refreshSession();
       if (!response.ok) return failure();
       const data: Diary = await response.json();
       if (signal.aborted) return;
@@ -157,7 +147,10 @@ export function useDiary() {
       saving.value = false;
     }
     if (reader?.signal.aborted) return;
-    if (status === 401) return expired();
+    if (status === 401) {
+      diary.value = undefined;
+      return expired();
+    }
     if (status === 404 || status === 409) {
       await load(
         date.value,
