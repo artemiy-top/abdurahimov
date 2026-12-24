@@ -1,6 +1,5 @@
 """Публичный поиск без доступа к персональным данным."""
 
-from decimal import Decimal
 from typing import Annotated, Literal, TypedDict
 
 from fastapi import APIRouter, Query, Request
@@ -10,15 +9,9 @@ from sqlalchemy.exc import OperationalError, TimeoutError
 
 from app.catalog.model import normalize
 from app.catalog.search import find_products
+from app.nutrition import Nutrients, Values, values
 
 router = APIRouter(prefix="/api/v1")
-
-
-class Nutrients(TypedDict):
-    kcal: str
-    protein: str
-    fat: str
-    carbs: str
 
 
 class Product(TypedDict):
@@ -28,7 +21,7 @@ class Product(TypedDict):
     original_name: str
     name_ru: str | None
     brand: str | None
-    per_100g: Nutrients
+    per_100g: Values
 
 
 class Search(TypedDict):
@@ -44,10 +37,6 @@ class InvalidQuery(Error):
     field: str
 
 
-def decimal_string(value: Decimal) -> str:
-    return format(value.normalize(), "f")
-
-
 def product(row: RowMapping) -> Product:
     return Product(
         id=str(row["id"]),
@@ -56,12 +45,7 @@ def product(row: RowMapping) -> Product:
         original_name=row["original_name"],
         name_ru=row["name_ru"],
         brand=row["brand"],
-        per_100g=Nutrients(
-            kcal=decimal_string(row["kcal"]),
-            protein=decimal_string(row["protein"]),
-            fat=decimal_string(row["fat"]),
-            carbs=decimal_string(row["carbs"]),
-        ),
+        per_100g=values(Nutrients.from_row(row)),
     )
 
 
