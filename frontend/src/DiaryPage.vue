@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import NutritionSummary from "./NutritionSummary.vue";
+import ProductSearch from "./ProductSearch.vue";
 </script>
 
 <template>
@@ -11,6 +12,7 @@ import NutritionSummary from "./NutritionSummary.vue";
     fat="12"
     carbs="34,5"
   />
+  <ProductSearch />
   <section>
     <h2>Завтрак</h2>
     <div class="row line"><span>Йогурт · 150 г</span><b>150 ккал</b></div>
