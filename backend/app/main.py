@@ -1,0 +1,62 @@
+"""Точка входа API и раздача собранного интерфейса."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Literal, TypedDict
+
+from fastapi import FastAPI, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import Engine
+
+from app.database import create_db_engine, is_ready
+
+
+class DatabaseStatus(TypedDict):
+    status: Literal["connected", "unavailable"]
+
+
+class Health(TypedDict):
+    ok: bool
+    db: DatabaseStatus
+
+
+def create_app(dist: Path | None = None) -> FastAPI:
+    """Создать сервер. В режиме разработки интерфейс обслуживает Vite."""
+    engine: Engine
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        nonlocal engine
+        engine = create_db_engine()
+        try:
+            yield
+        finally:
+            engine.dispose()
+
+    api = FastAPI(title="Protein", version="0.1.0", lifespan=lifespan)
+
+    @api.get("/api/health", operation_id="health", responses={503: {"model": Health}})
+    def health(response: Response) -> Health:
+        """Проверить доступность PostgreSQL. При сбое вернуть 503."""
+        response.headers["Cache-Control"] = "no-store"
+        if not is_ready(engine):
+            response.status_code = 503
+            return {"ok": False, "db": {"status": "unavailable"}}
+        return {"ok": True, "db": {"status": "connected"}}
+
+    root = dist if dist is not None else Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    if (root / "index.html").is_file():
+        api.mount("/assets", StaticFiles(directory=root / "assets"), name="assets")
+
+        @api.get("/", include_in_schema=False)
+        @api.get("/diary", include_in_schema=False)
+        @api.get("/reports", include_in_schema=False)
+        def frontend() -> FileResponse:
+            return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
+
+    return api
+
+
+app = create_app()
