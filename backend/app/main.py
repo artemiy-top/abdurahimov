@@ -13,10 +13,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import Engine
 
+from app.auth.router import router as auth_router
+from app.auth.sessions import RateLimit, cleanup_loop
 from app.catalog.router import invalid_query, router
 from app.database import create_db_engine, is_ready
 from app.diary.errors import DiaryError
-from app.diary.guest import CreationLimit, cleanup_loop
 from app.diary.products import NutrientCache
 from app.diary.router import router as diary_router
 
@@ -39,7 +40,9 @@ def create_app(dist: Path | None = None, *, periodic_cleanup: bool = False) -> F
         nonlocal engine
         engine = create_db_engine()
         application.state.engine = engine
-        application.state.creation_limit = CreationLimit()
+        application.state.creation_limit = RateLimit()
+        application.state.auth_limit = RateLimit(30)
+        application.state.email_limit = RateLimit(10)
         application.state.nutrients = NutrientCache()
         stop = asyncio.Event()
         cleanup = asyncio.create_task(cleanup_loop(engine, stop)) if periodic_cleanup else None
@@ -55,6 +58,7 @@ def create_app(dist: Path | None = None, *, periodic_cleanup: bool = False) -> F
 
     api = FastAPI(title="Protein", version="0.1.0", lifespan=lifespan)
     api.include_router(router)
+    api.include_router(auth_router)
     api.include_router(diary_router)
 
     @api.exception_handler(DiaryError)

@@ -1,28 +1,14 @@
-"""Гостевая сессия и операции только со своим дневником."""
+"""Операции только со своим дневником."""
 
-from collections.abc import Iterator
-from datetime import datetime
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
-from sqlalchemy import Connection, Engine, text
-from sqlalchemy.exc import OperationalError, TimeoutError
+from fastapi import APIRouter, Depends, Query, Request
 
-from app.diary import entries, guest
+from app.auth.access import DB, Current, Error
+from app.auth.sessions import Owner as SessionOwner
+from app.diary import entries
 from app.diary.entries import Day, Diary, EditEntry, Entry, Id, NewEntry, identifier, parse_day
 from app.diary.errors import DiaryError
-
-
-class Session(TypedDict):
-    mode: Literal["guest"]
-    guest_count: int
-    expires_at: datetime
-
-
-class Error(TypedDict):
-    code: str
-    message: str
-
 
 router = APIRouter(
     prefix="/api/v1",
@@ -40,90 +26,22 @@ conflicts: dict[int | str, dict[str, object]] = {
 }
 
 
-def cookie_name(request: Request) -> str:
-    if request.url.scheme == "http" and request.url.hostname in {"localhost", "127.0.0.1", "::1"}:
-        return "protein-local"
-    return "__Host-protein"
-
-
-def transaction(
-    request: Request,
-    response: Response,
-    x_protein_request: Annotated[
-        str | None, Header(description="Для изменений передайте 1", examples=["1"])
-    ] = None,
-) -> Iterator[Connection]:
-    response.headers["Cache-Control"] = "no-store"
-    if request.method != "GET":
-        scheme = "http" if cookie_name(request) == "protein-local" else "https"
-        origin = f"{scheme}://{request.url.netloc}"
-        if request.headers.get("origin") != origin or x_protein_request != "1":
-            raise DiaryError(403, "invalid_origin", "Откройте дневник на сайте Protein.")
-    engine: Engine = request.app.state.engine
-    try:
-        with engine.begin() as conn:
-            conn.exec_driver_sql("SET LOCAL statement_timeout = '3500ms'")
-            yield conn
-    except (OperationalError, TimeoutError) as exc:
-        raise DiaryError(503, "unavailable", "Дневник временно недоступен.") from exc
-
-
-DB = Annotated[Connection, Depends(transaction, scope="function")]
-
-
-def current(request: Request, conn: DB) -> guest.Guest:
-    token = request.cookies.get(cookie_name(request))
-    result = guest.lookup(conn, token, touch=request.url.path != "/api/v1/session")
-    if result is None:
-        raise DiaryError(401, "session_expired", "Гостевая сессия завершена.")
-    return result
-
-
-Owner = Annotated[guest.Guest, Depends(current, scope="function")]
-
-
-def session_info(owner: guest.Guest) -> Session:
-    return Session(mode="guest", guest_count=0, expires_at=owner.expires)
-
-
-@router.post(
-    "/session",
-    operation_id="openSession",
-    responses={429: {"model": Error, "description": "Слишком много новых сессий"}},
-)
-def open_session(request: Request, response: Response, conn: DB) -> Session:
-    """Открыть гостевой дневник или вернуть действующую сессию без продления.
-    Для всех изменений обязательны Origin сайта и X-Protein-Request со значением 1.
-    """
-    name = cookie_name(request)
-    owner = guest.lookup(conn, request.cookies.get(name))
-    if owner is None:
-        request.app.state.creation_limit.check(request.client.host if request.client else "local")
-        owner, token = guest.create(conn)
-        response.set_cookie(
-            name, token, httponly=True, secure=name == "__Host-protein", samesite="lax"
+def active(owner: Current) -> SessionOwner:
+    if owner.pending is not None:
+        raise DiaryError(
+            409, "decision_pending", "Сначала решите, что сделать с гостевыми записями."
         )
-    return session_info(owner)
+    return owner
 
 
-@router.get("/session", operation_id="getSession")
-def get_session(owner: Owner) -> Session:
-    """Проверить срок сессии без продления."""
-    return session_info(owner)
+Owner = Annotated[SessionOwner, Depends(active, scope="function")]
 
 
-@router.delete("/session", operation_id="logout", status_code=204)
-def logout(request: Request, response: Response, owner: Owner, conn: DB) -> None:
-    """Отозвать сессию. Гостевой дневник будет очищен по сроку."""
-    name = cookie_name(request)
-    conn.execute(
-        text("DELETE FROM sessions WHERE token_digest=:digest AND diary_id=:owner"),
-        {"digest": guest.digest(request.cookies[name]), "owner": owner.diary},
-    )
-    response.delete_cookie(name, secure=name == "__Host-protein", httponly=True)
-
-
-@router.get("/diary", operation_id="diary")
+@router.get(
+    "/diary",
+    operation_id="diary",
+    responses={409: {"model": Error, "description": "Нужно принять решение о гостевых записях"}},
+)
 def diary(date: Day, owner: Owner, conn: DB) -> Diary:
     """Прочитать порции и точные суммы за календарную дату, без сдвига часового пояса."""
     return entries.read_day(conn, owner.diary, parse_day(date))

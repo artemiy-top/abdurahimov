@@ -2,8 +2,8 @@ from decimal import Decimal as D
 
 import pytest
 
+from app.auth.sessions import RateLimit
 from app.diary.errors import DiaryError
-from app.diary.guest import CreationLimit
 from app.diary.products import NutrientCache
 from app.nutrition import ZERO, Nutrients, grams
 
@@ -37,7 +37,7 @@ def test_lru() -> None:
 
 
 def test_creation_limit() -> None:
-    limit = CreationLimit()
+    limit = RateLimit()
     for _ in range(30):
         limit.check("a")
     with pytest.raises(DiaryError) as err:

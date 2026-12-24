@@ -1,17 +1,13 @@
 """HTTP поверх настоящей PostgreSQL. Внешняя транзакция откатывает тестовые данные."""
 
 import os
-from collections.abc import AsyncIterator, Iterator
-from contextlib import contextmanager
-from unittest.mock import patch
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from sqlalchemy import Connection
 
-from app.database import create_db_engine
-from app.diary.guest import cleanup
-from app.main import create_app
+from app.auth.sessions import cleanup
+from tests.client import food
 
 pytestmark = [
     pytest.mark.anyio,
@@ -23,57 +19,6 @@ ROOT = "/api/v1/"
 SESSION = ROOT + "session"
 ENTRIES = ROOT + "entries"
 DAY = ROOT + "diary?date=2026-01-31"
-HEADERS = {"Origin": "https://test", "X-Protein-Request": "1"}
-
-
-@pytest.fixture
-def db() -> Iterator[Connection]:
-    engine = create_db_engine()
-    try:
-        with engine.connect() as conn:
-            conn.begin()
-            yield conn
-    finally:
-        engine.dispose()
-
-
-@pytest.fixture
-async def client(db: Connection) -> AsyncIterator[AsyncClient]:
-    @contextmanager
-    def begin() -> Iterator[Connection]:
-        with db.begin_nested():
-            yield db
-
-    app = create_app()
-    with patch("app.main.create_db_engine") as factory:
-        factory.return_value.begin.side_effect = begin
-        async with (
-            app.router.lifespan_context(app),
-            AsyncClient(
-                transport=ASGITransport(app=app), base_url="https://test", headers=HEADERS
-            ) as api,
-        ):
-            yield api
-
-
-def food(db: Connection, porridge: bool = False) -> dict[str, object]:
-    data = ("Каша", 200, 10, 8, 22) if porridge else ("Йогурт", 100, 4, 4, 12)
-    key = db.exec_driver_sql(
-        """
-        INSERT INTO products(source,source_key,source_record,release_tag,kind,original_name,
-                             brand,kcal,protein,fat,carbs)
-        VALUES ('test',gen_random_uuid()::text,'42','v1','branded',%s,'Пример',%s,%s,%s,%s)
-        RETURNING id
-    """,
-        data,
-    ).scalar_one()
-    return dict(
-        product_id=str(key),
-        product_revision=1,
-        date="2026-01-31",
-        meal="breakfast",
-        grams="75" if porridge else "150",
-    )
 
 
 async def test_mvp(client: AsyncClient, db: Connection) -> None:

@@ -307,7 +307,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Credentials"
+                "$ref": "#/components/schemas/Registration"
               }
             }
           }
@@ -596,6 +596,16 @@
           },
           "401": {
             "description": "Сессия истекла или данные входа неверны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Требуется решение о переносе гостевых записей",
             "content": {
               "application/json": {
                 "schema": {
@@ -1340,12 +1350,14 @@
         "properties": {
           "email": {
             "type": "string",
-            "format": "email"
+            "format": "email",
+            "maxLength": 254
           },
           "password": {
             "type": "string",
             "minLength": 1,
-            "writeOnly": true
+            "writeOnly": true,
+            "maxLength": 128
           }
         },
         "required": [
@@ -1461,6 +1473,28 @@
         "required": [
           "code",
           "message"
+        ]
+      },
+      "Registration": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "minLength": 15,
+            "writeOnly": true,
+            "maxLength": 128,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "email",
+          "password"
         ]
       }
     }
