@@ -1,0 +1,38 @@
+{
+  "postgres": "18.7",
+  "active": 50000,
+  "capacity": 1024,
+  "full_cache_retained_bytes": 697220,
+  "products_per_round": 64,
+  "grams": [
+    "150",
+    "75",
+    "125.5",
+    "0.001"
+  ],
+  "rounds": 6,
+  "equal_portions": true,
+  "results": {
+    "uncached": {
+      "samples": 1536,
+      "sql_statements": 1536,
+      "total_ms": 934.979,
+      "median_ms": 0.554,
+      "p95_ms": 0.986
+    },
+    "cold": {
+      "samples": 1536,
+      "sql_statements": 1536,
+      "total_ms": 876.326,
+      "median_ms": 0.526,
+      "p95_ms": 0.906
+    },
+    "warm": {
+      "samples": 1536,
+      "sql_statements": 1536,
+      "total_ms": 890.36,
+      "median_ms": 0.515,
+      "p95_ms": 0.991
+    }
+  }
+}
