@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protein · Прототип дневника</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#19392e;--soft:#53695f;--line:#dce4da;--lime:#d4fc88;--green:#206e4e}
+body{margin:0;color:var(--ink);background:#f5f7f1;font:16px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:white;border-bottom:1px solid var(--line)}
+.bar,main,footer{max-width:1080px;margin:auto;padding:20px 28px}
+.bar,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar,.between{justify-content:space-between}
+.brand{font:bold 26px/1 Georgia;letter-spacing:-1px;display:flex;align-items:center;gap:8px}
+.brand:before{content:'';width:25px;height:25px;background:var(--green);border-radius:100% 0 100% 45%;box-shadow:inset -6px -4px #a4da71}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid var(--line);border-radius:12px;min-height:44px;padding:9px 14px;max-width:100%;min-width:0}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--green);box-shadow:0 2px 6px #15362612}
+button:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true],.primary{background:var(--ink);color:white;border-color:var(--ink)}
+nav button{border-color:transparent}
+h1,h2,p{margin:0}
+h1{font:normal clamp(32px,5vw,46px) Georgia;letter-spacing:-1.3px}
+h2{font-size:21px;letter-spacing:-.4px}
+small,footer,label,.hint{color:var(--soft);font-size:14px}
+label{display:grid;gap:6px;flex:1}
+input,select{font-size:16px;color:var(--ink);width:100%}
+main{display:grid;gap:22px;padding-top:34px}
+.stats{border-radius:22px;background:var(--ink);display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;gap:20px;padding:26px 30px;color:white}
+.stats div{display:grid;gap:4px}
+.stats span{color:#d5e6dc;font-size:14px}
+.stats strong{font-size:30px;font-weight:550;letter-spacing:-1px}
+.stats strong em{font-size:15px;font-style:normal;letter-spacing:0;font-weight:400}
+.stats div:first-child strong{color:var(--lime)}
+.stats span:before{content:'';display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:var(--mark)}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:22px;align-items:start}
+article,dialog{background:white;color:var(--ink);padding:24px;border:1px solid var(--line);border-radius:20px;display:grid;gap:16px;min-width:0}
+article .item{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);padding:14px 0;border-radius:0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item:hover{background:#f7fbf1;box-shadow:none}
+.item small{display:block;font-weight:400;margin-top:3px}
+.item i{font-style:normal;color:var(--green);font-size:14px;white-space:nowrap}
+.meal{font-size:14px;color:var(--soft);margin-top:16px}
+.meal:first-child{margin-top:0}
+.pale{background:#edf6df;padding:14px;border-radius:12px}
+.danger{color:#a52c23}
+[hidden],dialog:not([open]){display:none!important}
+dialog{max-width:min(440px,94vw);width:100%}
+dialog::backdrop{background:#0b241e70}
+.range input{width:auto}
+#days .row{padding:10px 0;border-bottom:1px solid var(--line)}
+#days small{flex:1;min-width:160px}
+footer{padding-top:0}
+@media(max-width:740px){
+.bar,main,footer{padding:16px}
+nav{order:3;width:100%}
+nav button{flex:1}
+.grid,.stats{grid-template-columns:1fr}
+.stats{grid-template-columns:1fr 1fr;gap:14px;padding:18px}
+.stats strong{font-size:24px}
+article{padding:16px}
+.row label{flex-basis:135px}
+.range{gap:6px}
+button,input,select{padding:8px 10px}
+}
+</style>
+<header><div class="bar">
+<div class="brand">Protein</div>
+<nav aria-label="Разделы"><button id="journal">Дневник</button><button id="reports">Отчёты</button></nav>
+<button id="signin">Гость · Войти</button>
+</div></header>
+<main>
+<div class="row between"><h1 id="heading">Дневник питания</h1>
+<div class="row range"><button id="prev" aria-label="Предыдущий день">←</button>
+<input type="date" id="day" aria-label="Дата дневника" value="2026-01-31">
+<button id="next" aria-label="Следующий день">→</button></div></div>
+<section id="period" hidden>
+<div class="row" id="presets"><button>День</button><button>Неделя</button><button>Месяц</button><button>Свой период</button></div>
+<div class="row" id="custom" hidden><label>С<input type="date" id="from"></label><label>По<input type="date" id="to"></label></div>
+<p class="hint" id="interval"></p>
+</section>
+<section class="stats" id="stats" aria-live="polite" aria-label="Итого"></section>
+<div class="grid" id="workspace">
+<article><div class="row between"><h2>Приёмы пищи</h2><button id="add" class="primary">＋ Добавить</button></div>
+<div id="items"></div><small>Выберите запись, чтобы изменить вес или удалить её.</small></article>
+<article id="editor">
+<h2 id="editorTitle">Добавить продукт</h2>
+<div id="searchBox">
+<label>Название или бренд<input type="search" id="query" placeholder="Например, йогрт" autocomplete="off"></label>
+<div id="results"></div>
+</div>
+<div id="product" hidden></div>
+<div class="row"><label>Вес, г<input id="weight" inputmode="decimal" value="100"></label>
+<label>Приём пищи<select id="meal"><option>Завтрак</option><option>Обед</option><option>Ужин</option><option>Перекус</option></select></label></div>
+<p class="pale" aria-live="polite" id="estimate"></p>
+<div class="row"><button id="save" class="primary">Добавить порцию</button><button id="remove" class="danger" hidden>Удалить</button><button id="cancel" hidden>Отмена</button></div>
+</article></div>
+<article id="summary" hidden><h2>Итоги по дням</h2><div id="days"></div></article>
+</main>
+<footer class="row between"><span>Макет · Условные данные на 31 января и 1 февраля 2026 г.</span><button id="reset">Сбросить пример</button></footer>
+<dialog id="dialog" aria-labelledby="question">
+<h2 id="question"></h2><p id="details"></p>
+<button id="accept" class="primary"></button><button id="decline"></button>
+<button id="back">Назад</button></dialog>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const foods=[
+ ['Йогурт «Пример»','Yogurt · Пример',[100,4,4,12],'йогрт йогурт'],
+ ['Каша «Пример»','Oatmeal · Пример',[200,10,8,22],'овсянка'],
+ ['Яблоко','Apple · Свежее',[52,0.3,0.2,14],'яблко'],
+ ['Brown rice','EN · Cooked',[120,2.5,1,25],'']
+]
+const meals=['Завтрак','Обед','Ужин','Перекус']
+const fmt=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:1})
+const iso=d=>d.toISOString().slice(0,10)
+const shift=(day,n)=>{const d=new Date(day);d.setUTCDate(d.getUTCDate()+n);return iso(d)}
+const dateText=day=>new Date(day).toLocaleDateString('ru-RU',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
+const make=(day,food,g,meal=0)=>({day,food,g,meal})
+let rows=[make('2026-01-31',0,150),make('2026-01-31',1,75),make('2026-02-01',0,50)]
+let reporting=false,preset=1,editing=-1,selected=0
+const portion=(i,g)=>foods[i][2].map(n=>n*g/100)
+const total=list=>list.reduce((a,r)=>a.map((v,i)=>v+portion(r.food,r.g)[i]),[0,0,0,0])
+const macros=v=>'Б '+fmt(v[1])+' · Ж '+fmt(v[2])+' · У '+fmt(v[3])+' г'
+function bounds(){
+ const d=el('day').value
+ if(!reporting||preset===0)return [d,d]
+ if(preset===3)return [el('from').value,el('to').value]
+ const start=shift(d,-((new Date(d).getUTCDay()+6)%7))
+ if(preset===1)return [start,shift(start,6)]
+ const month=new Date(d);month.setUTCMonth(month.getUTCMonth()+1,0)
+ return [d.slice(0,7)+'-01',iso(month)]
+}
+function render(){
+ el('journal').setAttribute('aria-pressed',!reporting)
+ el('reports').setAttribute('aria-pressed',reporting)
+ el('heading').textContent=reporting?'Отчёты':'Дневник питания'
+ el('workspace').hidden=reporting
+ el('summary').hidden=el('period').hidden=!reporting
+ el('custom').hidden=preset!==3
+ document.querySelector('.range').hidden=reporting&&preset===3
+ Array.from(el('presets').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===preset))
+ const [a,b]=bounds()
+ const valid=a&&b&&a<=b
+ el('interval').textContent=valid?dateText(a)+' — '+dateText(b):'Проверьте начало и конец периода'
+ el('stats').hidden=el('summary').hidden=!valid
+ el('summary').hidden=!valid||!reporting
+ if(!valid)return
+ const list=rows.filter(r=>r.day>=a&&r.day<=b)
+ const values=total(list)
+ el('stats').innerHTML=['Энергия','Белки','Жиры','Углеводы'].map((t,i)=>
+ '<div style="--mark:'+['#d4fc88','#8ed8eb','#ffc688','#deb2ff'][i]+'"><span>'+t+'</span><strong>'+fmt(values[i])+' <em>'+(i?'г':'ккал')+'</em></strong></div>').join('')
+ if(reporting){
+  const dates=[...new Set(list.map(r=>r.day))].sort()
+  el('days').innerHTML=dates.map(d=>{
+   const sums=total(list.filter(r=>r.day===d))
+   return '<div class="row between"><button data-day="'+d+'">'+dateText(d)+'</button><small>'+macros(sums)+'</small><b>'+fmt(sums[0])+' ккал</b></div>'
+  }).join('')+'<p class="hint">Дни без записей дают 0 ккал и скрыты.</p>'
+  return
+ }
+ el('items').innerHTML=meals.map((m,i)=>{
+  const group=list.filter(r=>r.meal===i)
+  return group.length?'<div class="meal">'+m+'</div>'+group.map(r=>
+   '<button class="item" data-row="'+rows.indexOf(r)+'"><span>'+foods[r.food][0]+'<small>'+fmt(r.g)+' г · '+macros(portion(r.food,r.g))+'</small></span><i>'+fmt(portion(r.food,r.g)[0])+' ккал</i></button>').join(''):''
+ }).join('')||'<p class="pale">Пока нет записей. Добавьте первый продукт.</p>'
+}
+function weight(){
+ const s=el('weight').value.trim().replace(',','.')
+ return /^\d{1,6}([.]\d{1,3})?$/.test(s)?Number(s):0
+}
+function preview(){
+ const g=weight()
+ el('save').disabled=!g||selected<0
+ el('estimate').textContent=!g?'Введите положительный вес до трёх знаков после запятой.':selected<0?'Выберите продукт':foods[selected][0]+' · '+fmt(portion(selected,g)[0])+' ккал · '+macros(portion(selected,g))
+}
+function search(){
+ const q=el('query').value.toLowerCase().trim()
+ const hits=foods.map((f,i)=>i).filter(i=>foods[i].join(' ').toLowerCase().includes(q))
+ selected=hits.length===1?hits[0]:-1
+ el('results').innerHTML=hits.map(i=>'<button class="item" data-food="'+i+'"><span>'+foods[i][0]+'<small>'+foods[i][1]+'</small></span><i>'+foods[i][2][0]+' ккал / 100 г</i></button>').join('')||'<p>Ничего не найдено</p>'
+ preview()
+}
+function editor(index=-1,food=-1){
+ editing=index
+ const r=rows[index]
+ selected=r?r.food:food
+ el('editorTitle').textContent=r?'Изменить порцию':'Добавить продукт'
+ el('save').textContent=r?'Сохранить':'Добавить порцию'
+ el('remove').hidden=!r
+ el('weight').value=r?r.g:100
+ el('meal').selectedIndex=r?r.meal:0
+ el('searchBox').hidden=selected>=0
+ el('product').hidden=el('cancel').hidden=selected<0
+ if(selected>=0)el('product').textContent=foods[selected][0]+' · '+foods[selected][2][0]+' ккал на 100 г'
+ else {el('query').value='';search()}
+ preview()
+}
+function show(report){reporting=report;editor();render()}
+el('query').oninput=search
+el('weight').oninput=preview
+el('results').onclick=e=>{const b=e.target.closest('button');if(b){editor(-1,+b.dataset.food);el('weight').select()}}
+el('items').onclick=e=>{const b=e.target.closest('button');if(b){editor(+b.dataset.row);el('weight').select()}}
+el('days').onclick=e=>{if(e.target.dataset.day){el('day').value=e.target.dataset.day;show(false)}}
+el('add').onclick=()=>{editor();el('query').focus()}
+el('cancel').onclick=()=>editor()
+el('save').onclick=()=>{
+ if(!weight()||selected<0||!el('day').value)return
+ const r=make(el('day').value,selected,weight(),el('meal').selectedIndex)
+ if(editing<0)rows.push(r);else rows[editing]=r
+ show(false)
+}
+el('remove').onclick=()=>{if(editing>=0){rows.splice(editing,1);show(false)}}
+el('journal').onclick=()=>show(false)
+el('reports').onclick=()=>show(true)
+el('day').onchange=()=>{if(!el('day').value)el('day').value='2026-01-31';show(reporting)}
+for(const [id,n] of [['prev',-1],['next',1]])el(id).onclick=()=>{el('day').value=shift(el('day').value,n);show(reporting)}
+Array.from(el('presets').children).forEach((b,i)=>b.onclick=()=>{
+ if(i===3&&preset!==3)[el('from').value,el('to').value]=bounds()
+ preset=i;render()
+})
+el('from').onchange=el('to').onchange=render
+const dialog=el('dialog')
+function finish(transfer){
+ const existing=[make('2026-01-31',0,50)]
+ rows=transfer?existing.concat(rows):existing
+ el('signin').textContent='Аккаунт · Демо'
+ el('signin').disabled=true
+ dialog.close();show(false)
+}
+function choice(confirming=false){
+ el('question').textContent=confirming?'Удалить записи гостя?':'Перенести записи в аккаунт?'
+ el('details').textContent=confirming?'Гостевые записи будут удалены без возможности восстановления. Записи аккаунта сохранятся.':'Гостевых записей — '+rows.length+'. В тестовом аккаунте уже есть 50 г йогурта за 31 января.'
+ el('accept').textContent=confirming?'Удалить гостевые записи':'Перенести'
+ el('accept').onclick=()=>finish(!confirming)
+ el('decline').hidden=confirming
+ el('decline').textContent='Продолжить без переноса'
+ el('decline').onclick=()=>choice(true)
+ el('back').textContent=confirming?'Отменить удаление':'Закрыть пример входа'
+ el('back').onclick=()=>confirming?choice():dialog.close()
+}
+el('signin').onclick=()=>{if(!rows.length)return finish(false);choice();dialog.showModal()}
+el('reset').onclick=()=>location.reload()
+show(false)
+</script>
+</html>
