@@ -6,6 +6,7 @@
 
 ## Документация
 
+- [Презентация с заметками](docs/Protein.pptx) · [Доклад и демонстрация](docs/defense.md) · [Итоговые измерения и развёртывание](docs/release.md)
 - [Открыть макет дневника и отчётов в браузере](docs/prototype.html) · [Сценарии интерфейса](docs/interface.md)
 - [Архитектура и ER-диаграмма](docs/architecture.md) · [Начальная схема PostgreSQL](backend/migrations/versions/0001_initial.sql) · [Обоснование решений](docs/adr/001-design.md)
 - [Операции API с примерами](docs/api.md) · [OpenAPI 3.1](docs/openapi.json)
@@ -36,10 +37,9 @@ docker compose up --build -d --wait
 docker compose ps
 ```
 
-После первого запуска или обновления выборки загрузите каталог. Повторный запуск сохраняет идентификаторы и ревизии неизменённых товаров. Полные архивы USDA для этого не нужны.
+При первом запуске контейнер сам загрузит 50 000 продуктов в пустую таблицу. Полный архив USDA не нужен. При повторном запуске существующие карточки сохраняются. Для нового среза предусмотрена [отдельная синхронизация](docs/catalog.md#как-загрузить). Проверить каталог можно командой ниже.
 
 ```powershell
-docker compose exec -T app python -m app.catalog.importer
 docker compose exec -T app python -m app.catalog.benchmark
 ```
 
@@ -65,6 +65,7 @@ $env:DATABASE_URL = "postgresql://protein:${password}@127.0.0.1:5435/protein"
 Set-Location backend
 & $uv sync --locked
 & $uv run --locked alembic upgrade head
+& $uv run --locked python -m app.catalog.importer --if-empty
 & $uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
