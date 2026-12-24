@@ -20,6 +20,8 @@ import {
 } from "./useDiary";
 import { summary, display } from "./nutrition";
 import type { Product } from "./useProductSearch";
+import { useRoute, useRouter } from "vue-router";
+import { validDate } from "./reports";
 
 const { date, diary, loading, saving, message, load, change } = useDiary(
   inject(diaryKey)!,
@@ -37,18 +39,32 @@ const groups = computed(() =>
     .filter((group) => group.items.length),
 );
 
-onMounted(() => load());
+const route = useRoute();
+const router = useRouter();
+onMounted(() =>
+  load(validDate(route.query.date) ? route.query.date : date.value),
+);
+
+function syncDate() {
+  if (route.path === "/diary" && route.query.date !== date.value)
+    void router.replace({ path: "/diary", query: { date: date.value } });
+}
+function openDay(day: string) {
+  void load(day);
+  syncDate();
+}
 
 function pickDate() {
   const field = dayField.value;
   if (!field) return;
-  if (field.value && field.validity.valid) void load(field.value);
+  if (field.value && field.validity.valid) openDay(field.value);
   else field.value = date.value;
 }
 async function submit(serving?: Serving) {
   const item = selected.value;
   if (!item || saving.value || loading.value) return;
   const result = await change(item, serving);
+  if (result === "success") syncDate();
   selected.value = undefined;
   if (!("version" in item)) {
     if (result === "success") catalog.value?.clear();
@@ -73,7 +89,7 @@ async function submit(serving?: Serving) {
         :disabled="saving || loading"
         @change="pickDate"
       />
-      <button :disabled="saving || loading" @click="load(localDate())">
+      <button :disabled="saving || loading" @click="openDay(localDate())">
         Сегодня
       </button>
     </div>

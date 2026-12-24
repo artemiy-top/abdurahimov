@@ -26,16 +26,50 @@ function fraction(value: string) {
   };
 }
 
+function roundedTenths(numerator: bigint, divisor: bigint) {
+  const tenths = (numerator + divisor / 2n) / divisor;
+  return (
+    String(tenths / 10n) + (tenths % 10n ? "," + String(tenths % 10n) : "")
+  );
+}
+
+/** Округление после деления точного итога на число календарных дней. */
+export function average(amount: string, count: number) {
+  const n = fraction(amount);
+  return roundedTenths(n.numerator * 10n, n.denominator * BigInt(count));
+}
+
+/** Сумма значений API без промежуточного округления. */
+export function sumAmounts(amounts: string[]) {
+  const scale = amounts.reduce(
+    (max, v) => Math.max(max, v.split(".")[1]?.length ?? 0),
+    0,
+  );
+  const unit = 10n ** BigInt(scale);
+  let total = 0n;
+  for (const amount of amounts) {
+    const n = fraction(amount);
+    total += n.numerator * (unit / n.denominator);
+  }
+  const decimals = String(total % unit)
+    .padStart(scale, "0")
+    .replace(/0+$/, "");
+  return String(total / unit) + (decimals ? "." + decimals : "");
+}
+
+export function greaterThan(a: string, b: string) {
+  const x = fraction(a),
+    y = fraction(b);
+  return x.numerator * y.denominator > y.numerator * x.denominator;
+}
+
 /** Без веса показывает готовое значение API, с весом пересчитывает на порцию. */
 export function display(amount: string, grams = "100") {
   const n = fraction(amount);
   const g = fraction(grams);
   // Делим на 100 г и умножаем на 10 для округления до десятых.
   const divisor = n.denominator * g.denominator * 10n;
-  const tenths = (n.numerator * g.numerator + divisor / 2n) / divisor;
-  return (
-    String(tenths / 10n) + (tenths % 10n ? "," + String(tenths % 10n) : "")
-  );
+  return roundedTenths(n.numerator * g.numerator, divisor);
 }
 
 export function summary(n: Nutrients, grams?: string) {
