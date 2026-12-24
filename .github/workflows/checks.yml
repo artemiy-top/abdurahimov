@@ -51,6 +51,8 @@ jobs:
       - name: Check production image
         run: |
           docker compose up --build -d --wait app
+          docker compose exec -T app python -m app.catalog.importer
+          docker compose exec -T app python -m app.catalog.benchmark --rounds 1
           curl -fsS http://127.0.0.1:8000/ | grep -q 'id="app"'
           curl -fsS http://127.0.0.1:8000/api/health | jq -e '.ok and .db.status == "connected"'
       - if: always() && env.POSTGRES_PASSWORD != ''
