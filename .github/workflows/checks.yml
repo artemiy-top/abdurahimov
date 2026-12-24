@@ -1,0 +1,57 @@
+name: Checks
+on:
+  push:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Prepare local test environment
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgres://protein:$password@127.0.0.1:5435/protein" >> "$GITHUB_ENV"
+          python -m pip install uv==0.14.0
+          npm install --global pnpm@11.25.0
+      - run: docker compose up -d --wait db
+      - name: Backend
+        working-directory: backend
+        env:
+          PROTEIN_TEST_DB: "1"
+        run: |
+          uv sync --locked
+          uv run --locked ruff check
+          uv run --locked ruff format --check
+          uv run --locked mypy
+          uv run --locked alembic upgrade head
+          uv run --locked alembic upgrade head
+          uv run --locked pytest -q
+      - name: Frontend
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm lint
+          pnpm format:check
+          pnpm test
+          pnpm build
+      - name: Check production image
+        run: |
+          docker compose up --build -d --wait app
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'id="app"'
+          curl -fsS http://127.0.0.1:8000/api/health | jq -e '.ok and .db.status == "connected"'
+      - if: always() && env.POSTGRES_PASSWORD != ''
+        run: docker compose down
