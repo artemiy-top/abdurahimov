@@ -12,5 +12,7 @@ jobs:
   deploy:
     needs: checks
     uses: artemiy-top/sky-deploy/.github/workflows/deploy.yml@v1
+    with:
+      name: abdurahimov-protein
     secrets:
       deploy-key: ${{ secrets.DEPLOY_KEY }}
